@@ -75,6 +75,7 @@ class RobotCLIApp:
         self.selected_joint = 1
         self.estop = False
         self.homing = False
+        self.auto_running = False
         self.distance_cm = None
         self.led_on = False
         self.auto_port = auto_port
@@ -133,8 +134,16 @@ class RobotCLIApp:
         elif ev == "HOMING_DONE":
             self.homing = False
             self._log("ok", "[HOME] Da ve Home hoan tat - da mo khoa dieu khien.")
+        elif ev == "AUTO_START":
+            self.auto_running = True
+            self._log("warn", "[AUTO] Dang chay chu trinh gap-tha (khoa lenh, chi cho phep ESTOP)...")
+        elif ev == "AUTO_DONE":
+            self.auto_running = False
+            self._log("ok", "[AUTO] Hoan thanh chu trinh gap-tha va ve Home!")
         elif ev == "ESTOP":
             self.estop = True
+            self.homing = False
+            self.auto_running = False
             self._log("err", "[CANH BAO] ESP32 da kich hoat E-STOP!")
         elif ev == "ESTOP_CLEARED":
             self.estop = False
@@ -150,7 +159,7 @@ class RobotCLIApp:
         elif ev == "OBJECT_DETECTED":
             dist = data.get("distance_cm", "?")
             self._log("warn", f"[RCWL-1601] Phat hien vat o {dist} cm -> Auto Pick-and-Place!")
-        elif ev in ("READY", "STATUS", "AUTO_DONE"):
+        elif ev in ("READY", "STATUS"):
             self._log("info", f"[ESP32 - {ev}] Mode={self.mode} | Dist={self.distance_cm} cm | Angles={self.angles}")
         elif ev == "ERROR":
             self._log("err", f"[ESP32 ERR] {data.get('message', '')}")
@@ -202,7 +211,11 @@ class RobotCLIApp:
             else (
                 self._color_text(" HOMING (LOCKED) ", _Ansi.BOLD + _Ansi.YELLOW)
                 if self.homing
-                else self._color_text("E-STOP: OFF", _Ansi.GREEN)
+                else (
+                    self._color_text(" AUTO RUNNING ", _Ansi.BOLD + _Ansi.CYAN)
+                    if self.auto_running
+                    else self._color_text("E-STOP: OFF", _Ansi.GREEN)
+                )
             )
         )
 
@@ -409,6 +422,10 @@ class RobotCLIApp:
 
         if self.homing:
             self._log("warn", "[!] Robot dang quay ve Home - khoa moi lenh cho den khi ve Home du!")
+            return True
+
+        if self.auto_running and head not in ("7", "estop"):
+            self._log("warn", "[!] Robot dang chay AUTO - chi cho phep lenh ESTOP (7 / estop)!")
             return True
 
         if head == "1":

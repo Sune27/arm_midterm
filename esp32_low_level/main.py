@@ -12,21 +12,72 @@ from serial_link import SerialLink
 from servo_arm import ServoArm
 
 
-def run_auto_sequence(arm, link):
-    """Chay kich ban gap-tha co dinh khi RCWL-1601 phat hien vat."""
-    link.send_event("AUTO_START")
+def _drain_auto_inputs(arm, link, btn_mode, btn_home, joy_select, joy_angle):
+    """Xa nut bam/joystick va chi cho phep lenh ESTOP tu PC trong luc chay AUTO."""
+    btn_mode.is_pressed_edge()
+    btn_home.is_pressed_edge()
+    joy_select.read_edge_direction()
+    joy_angle.read_edge_direction()
+    while True:
+        cmd = link.read_command()
+        if cmd is None:
+            return False
+        if cmd.get("cmd") == "ESTOP":
+            arm.estop()
+            link.send_event("ESTOP")
+            return True
+
+
+def run_auto_sequence(arm, link, state, led, btn_mode, btn_home, joy_select, joy_angle):
+    """Chay kich ban gap-tha, giu nguyen LED ON & gia tri RCWL cho toi khi ve Home xong."""
+    led.value(1)
+    state["led"] = True
+    link.send_event(
+        "AUTO_START",
+        mode=state["mode"],
+        angles=arm.get_angles(),
+        distance_cm=state.get("distance_cm"),
+        led=True,
+    )
+    last_sync_ms = time.ticks_ms()
+
     for angles, dur_ms in cfg.AUTO_PICK_PLACE_STEPS:
         if arm.is_estopped():
             return
         arm.move_to(angles, dur_ms)
         while arm.update():
-            cmd = link.read_command()
-            if cmd and cmd.get("cmd") == "ESTOP":
-                arm.estop()
-                link.send_event("ESTOP")
+            if _drain_auto_inputs(arm, link, btn_mode, btn_home, joy_select, joy_angle):
                 return
-            time.sleep_ms(15)
-    link.send_event("AUTO_DONE", angles=arm.get_angles())
+            now_ms = time.ticks_ms()
+            if time.ticks_diff(now_ms, last_sync_ms) >= 150:
+                link.send_event("ANGLES_UPDATED", angles=arm.get_angles())
+                last_sync_ms = now_ms
+            time.sleep_ms(20)
+
+        link.send_event("ANGLES_UPDATED", angles=arm.get_angles())
+        last_sync_ms = time.ticks_ms()
+
+        # Dung nghi giua cac buoc de MG996R on dinh & kep chac vat
+        pause_start = time.ticks_ms()
+        while time.ticks_diff(time.ticks_ms(), pause_start) < cfg.AUTO_STEP_PAUSE_MS:
+            if _drain_auto_inputs(arm, link, btn_mode, btn_home, joy_select, joy_angle):
+                return
+            time.sleep_ms(20)
+
+    # Ket thuc buoc tha cuoi -> tu dong ve Home tuan tu (J1 -> J6 -> J5 -> J4 -> J3 -> J2)
+    if arm.move_home():
+        while arm.is_homing():
+            if _drain_auto_inputs(arm, link, btn_mode, btn_home, joy_select, joy_angle):
+                return
+            arm.update()
+            now_ms = time.ticks_ms()
+            if time.ticks_diff(now_ms, last_sync_ms) >= 150:
+                link.send_event("ANGLES_UPDATED", angles=arm.get_angles())
+                last_sync_ms = now_ms
+            time.sleep_ms(20)
+
+    if not arm.is_estopped():
+        link.send_event("AUTO_DONE", mode=state["mode"], angles=arm.get_angles())
 
 
 def handle_pc_command(cmd, arm, link, state):
@@ -215,8 +266,13 @@ def main():
                         last_joy_sync_ms = now_ms
 
             elif state["mode"] == "AUTO":
-                # Tam thoi chua thuc hien kich ban Auto, se cau hinh sau
-                pass
+                # Trong AUTO: khi RCWL phat hien vat (LED dang sang), gat het bien Joystick 2 de chay gap-tha
+                if joy_angle.read_edge_direction() != 0 and state["led"]:
+                    run_auto_sequence(arm, link, state, led, btn_mode, btn_home, joy_select, joy_angle)
+                    # Ep cap nhat lai RCWL & LED ngay sau khi gap xong
+                    last_sensor_ms = time.ticks_add(time.ticks_ms(), -500)
+                    last_sent_dist = None
+                    last_sent_led = None
 
             arm.update()
 

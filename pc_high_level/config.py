@@ -28,7 +28,7 @@ JOINT_LIMITS = (
 GRIPPER_OPEN_DEG = 70.0
 GRIPPER_CLOSE_DEG = 95.0
 
-HOME_ANGLES = [90.0, 85.0, 85.0, 170.0, 90.0, GRIPPER_CLOSE_DEG]
+HOME_ANGLES = [90.0, 125.0, 100.0, 170.0, 90.0, GRIPPER_OPEN_DEG]
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 SEQUENCES_FILE = os.path.join(BASE_DIR, "data", "sequences.json")

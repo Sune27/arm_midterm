@@ -33,7 +33,7 @@ GRIPPER_OPEN_DEG = 70.0
 GRIPPER_CLOSE_DEG = 95.0
 
 # Goc mac dinh khi khoi dong / ve Home
-HOME_ANGLES = (90.0, 85.0, 85.0, 170.0, 90.0, GRIPPER_CLOSE_DEG)
+HOME_ANGLES = (90.0, 125.0, 100.0, 170.0, 90.0, GRIPPER_OPEN_DEG)
 
 # --- Cam bien sieu am RCWL-1601 & LED bao vat ---
 RCWL_TRIG_PIN = 27
@@ -59,17 +59,25 @@ JOY_CENTER = 2048
 JOY_DEADZONE = 1800
 JOY_STEP_DEG = 1.0
 
-# --- Kich ban Auto Pick-and-Place mac dinh khi RCWL phat hien vat ---
-# Moi buoc: (danh sach 6 goc, thoi gian di chuyen ms)
+# --- Kich ban Auto Pick-and-Place (kich hoat bang gat Joystick 2 khi LED sang) ---
+# Moi buoc: (danh sach 6 goc [J1..J6], thoi gian di chuyen ms) - CHI THAY DOI 1 KHOP MOI BUOC
+# Sau buoc cuoi cung, tay may se tu dong ve Home tuan tu (J1 -> J6 -> J5 -> J4 -> J3 -> J2)
+AUTO_STEP_PAUSE_MS = 400
 AUTO_PICK_PLACE_STEPS = (
-    ((90.0, 90.0, 90.0, 90.0, 90.0, 25.0), 600),   # 1. Mo kep o vi tri cho
-    ((90.0, 120.0, 60.0, 100.0, 90.0, 25.0), 800), # 2. Ha tay toi vat
-    ((90.0, 120.0, 60.0, 100.0, 90.0, 85.0), 500), # 3. Kep vat
-    ((90.0, 80.0, 90.0, 90.0, 90.0, 85.0), 700),   # 4. Nhac vat len
-    ((35.0, 80.0, 90.0, 90.0, 90.0, 85.0), 800),   # 5. Xoay sang vi tri dat
-    ((35.0, 120.0, 60.0, 100.0, 90.0, 85.0), 700), # 6. Ha vat xuong
-    ((35.0, 120.0, 60.0, 100.0, 90.0, 25.0), 500), # 7. Nha kep
-    ((90.0, 90.0, 90.0, 90.0, 90.0, 30.0), 800),   # 8. Ve vi tri Home
+    ((90.0, 125.0, 100.0, 170.0, 90.0, GRIPPER_OPEN_DEG), 500),   # 1.  [J6] Dam bao mo kep o vi tri Home
+    ((90.0, 125.0, 100.0, 130.0, 90.0, GRIPPER_OPEN_DEG), 900),   # 2.  [J4] Ha co tay chuan bi gap
+    ((90.0, 125.0, 75.0, 130.0, 90.0, GRIPPER_OPEN_DEG), 900),    # 3.  [J3] Ha khuyu toi gan vat
+    ((90.0, 95.0, 75.0, 130.0, 90.0, GRIPPER_OPEN_DEG), 1000),    # 4.  [J2] Ha vai cham vi tri gap
+    ((90.0, 95.0, 75.0, 130.0, 90.0, GRIPPER_CLOSE_DEG), 600),    # 5.  [J6] Dong kep gap vat
+    ((90.0, 120.0, 75.0, 130.0, 90.0, GRIPPER_CLOSE_DEG), 1000),  # 6.  [J2] Nhac vai len
+    ((90.0, 120.0, 95.0, 130.0, 90.0, GRIPPER_CLOSE_DEG), 900),   # 7.  [J3] Nhac khuyu len
+    ((90.0, 120.0, 95.0, 150.0, 90.0, GRIPPER_CLOSE_DEG), 800),   # 8.  [J4] Nang co tay len
+    ((35.0, 120.0, 95.0, 150.0, 90.0, GRIPPER_CLOSE_DEG), 1000),  # 9.  [J1] Xoay de sang vi tri tha
+    ((35.0, 120.0, 95.0, 130.0, 90.0, GRIPPER_CLOSE_DEG), 800),   # 10. [J4] Ha co tay xuong diem tha
+    ((35.0, 120.0, 75.0, 130.0, 90.0, GRIPPER_CLOSE_DEG), 900),   # 11. [J3] Ha khuyu xuong diem tha
+    ((35.0, 95.0, 75.0, 130.0, 90.0, GRIPPER_CLOSE_DEG), 1000),   # 12. [J2] Ha vai xuong diem tha
+    ((35.0, 95.0, 75.0, 130.0, 90.0, GRIPPER_OPEN_DEG), 600),     # 13. [J6] Mo kep tha vat
+    ((35.0, 120.0, 75.0, 130.0, 90.0, GRIPPER_OPEN_DEG), 1000),   # 14. [J2] Nhac vai thoat khoi vat
 )
 
 # --- Cac che do hoat dong ---
