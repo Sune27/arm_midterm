@@ -57,7 +57,7 @@ BTN2_SW_PIN = 26
 # Nguong ADC 12-bit (0..4095): chi nhan khi gat toi da (raw < 248 hoac raw > 3848)
 JOY_CENTER = 2048
 JOY_DEADZONE = 1800
-JOY_STEP_DEG = 2.0
+JOY_STEP_DEG = 1.0
 
 # --- Kich ban Auto Pick-and-Place mac dinh khi RCWL phat hien vat ---
 # Moi buoc: (danh sach 6 goc, thoi gian di chuyen ms)

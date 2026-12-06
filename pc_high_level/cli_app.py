@@ -380,7 +380,7 @@ class RobotCLIApp:
             self.client.send_command("MOVE", angles=self.angles, duration_ms=duration_ms)
         self._log("ok", f"[OK] J6 -> {label}")
 
-    def move_joint(self, joint_num, angle_deg, duration_ms=600):
+    def move_joint(self, joint_num, angle_deg, duration_ms=1000):
         if not self._require_pc_link():
             return
         idx = int(joint_num) - 1
@@ -428,7 +428,7 @@ class RobotCLIApp:
             if not self._require_pc_link():
                 return True
             if self.client.is_connected():
-                self.client.send_command("HOME", duration_ms=600, pause_ms=500)
+                self.client.send_command("HOME", duration_ms=1000, pause_ms=500)
                 self._log("ok", "[OK] Da gui lenh ve Home (J1 -> J6 -> J5 -> J4 -> J3 -> J2).")
             else:
                 self.angles = list(HOME_ANGLES)

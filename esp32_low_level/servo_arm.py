@@ -2,6 +2,7 @@
 servo_arm.py - Lop OOP quan ly 6 khop servo va noi suy chuyen dong muot.
 """
 
+import math
 import time
 
 from config import (
@@ -129,8 +130,8 @@ class ServoArm:
             self._move_duration_ms = dur
             self._moving = True
 
-    def move_to(self, target_angles, duration_ms=600):
-        """Bat dau noi suy muot toi 6 goc muc tieu trong khoang duration_ms."""
+    def move_to(self, target_angles, duration_ms=1000):
+        """Bat dau noi suy muot (ease-in-out) toi 6 goc muc tieu trong khoang duration_ms."""
         if self._estopped or self._homing:
             return
         self._home_queue = []
@@ -138,7 +139,7 @@ class ServoArm:
         self._start_move_to(target_angles, duration_ms)
 
     def _start_next_home_step(self):
-        """Bat dau buoc ve Home cho khop tiep theo trong hang doi (J6 -> J1)."""
+        """Bat dau buoc ve Home cho khop tiep theo trong hang doi (J1 -> J6 -> J5 -> J4 -> J3 -> J2)."""
         if self._home_queue:
             idx = self._home_queue.pop(0)
             joint = self.joints[idx]
@@ -149,7 +150,7 @@ class ServoArm:
         self._moving = False
         return False
 
-    def move_home(self, duration_ms=600, pause_ms=500):
+    def move_home(self, duration_ms=1000, pause_ms=500):
         """Dua tay may lan luot ve vi tri Home theo thu tu J1 -> J6 -> J5 -> J4 -> J3 -> J2."""
         if self._estopped or self._homing:
             return False
@@ -196,7 +197,9 @@ class ServoArm:
             self._homing = False
             return False
 
-        ratio = float(elapsed) / float(self._move_duration_ms)
+        t = float(elapsed) / float(self._move_duration_ms)
+        # Noi suy Cosine Ease-in-out (S-curve): khoi dong em, ham toc muot de giam giat MG996R
+        ratio = 0.5 * (1.0 - math.cos(math.pi * t))
         for joint in self.joints:
             angle = joint.start_deg + (joint.target_deg - joint.start_deg) * ratio
             self._write_joint(joint, angle)

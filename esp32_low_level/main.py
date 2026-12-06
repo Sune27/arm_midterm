@@ -55,7 +55,7 @@ def handle_pc_command(cmd, arm, link, state):
 
     if action == "HOME":
         if state["mode"] == "PC_LINK":
-            if arm.move_home(cmd.get("duration_ms", 600), cmd.get("pause_ms", 500)):
+            if arm.move_home(cmd.get("duration_ms", 1000), cmd.get("pause_ms", 500)):
                 link.send_event("HOMING_START", source="PC", mode=state["mode"], angles=arm.get_angles())
             elif not arm.is_estopped():
                 link.send_event("HOMING_DONE", mode=state["mode"], angles=arm.get_angles())
@@ -64,7 +64,7 @@ def handle_pc_command(cmd, arm, link, state):
     if action == "MOVE":
         if state["mode"] == "PC_LINK":
             angles = cmd.get("angles")
-            dur = cmd.get("duration_ms", 600)
+            dur = cmd.get("duration_ms", 1000)
             if isinstance(angles, list) and len(angles) == cfg.NUM_JOINTS:
                 arm.move_to(angles, dur)
         return
