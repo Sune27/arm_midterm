@@ -6,6 +6,7 @@ import time
 from machine import I2C, Pin
 
 import config as cfg
+from oled import DistanceDisplay
 from pca9685 import PCA9685
 from sensors import Button, JoystickAxis, UltrasonicSensor
 from serial_link import SerialLink
@@ -112,6 +113,14 @@ def handle_pc_command(cmd, arm, link, state):
                 link.send_event("HOMING_DONE", mode=state["mode"], angles=arm.get_angles())
         return
 
+    if action == "SHUTDOWN":
+        if state["mode"] == "PC_LINK":
+            if arm.move_boot_home(cmd.get("duration_ms", 1000), cmd.get("pause_ms", 500)):
+                link.send_event("HOMING_START", source="SHUTDOWN", mode=state["mode"], angles=arm.get_angles())
+            elif not arm.is_estopped():
+                link.send_event("HOMING_DONE", source="SHUTDOWN", mode=state["mode"], angles=arm.get_angles())
+        return
+
     if action == "MOVE":
         if state["mode"] == "PC_LINK":
             angles = cmd.get("angles")
@@ -143,6 +152,31 @@ class _DummyPCA9685:
         pass
 
 
+def _run_boot_sequence(arm, link, btn_mode, btn_home, joy_select, joy_angle):
+    """Quy trinh khoi dong: vao thang Home 2 (neu ENABLE_BOOT_HOME=False) hoac 2 buoc Home 1 -> Home 2."""
+    if not cfg.ENABLE_BOOT_HOME:
+        arm.init_home(cfg.HOME_ANGLES)
+        return
+
+    # Buoc 1: Co khop tuan tu ve Home 1 (BOOT_HOME_ANGLES)
+    arm.init_home()
+
+    # Buoc 2: Cho on dinh dien tai Home 1 (khoa nut/joystick/PC, chi cho phep ESTOP)
+    wait_start = time.ticks_ms()
+    while time.ticks_diff(time.ticks_ms(), wait_start) < cfg.BOOT_STABILIZE_MS:
+        if _drain_auto_inputs(arm, link, btn_mode, btn_home, joy_select, joy_angle):
+            return
+        time.sleep_ms(20)
+
+    # Buoc 3: Khoa cung va noi suy muot tuan tu tu Home 1 -> Home 2 (J1 -> J2 -> J3 -> J4 -> J5 -> J6)
+    if arm.move_home_from_boot(cfg.BOOT_TO_HOME_STEP_MS, cfg.BOOT_TO_HOME_PAUSE_MS):
+        while arm.is_homing():
+            if _drain_auto_inputs(arm, link, btn_mode, btn_home, joy_select, joy_angle):
+                return
+            arm.update()
+            time.sleep_ms(20)
+
+
 def main():
     i2c = I2C(0, sda=Pin(cfg.I2C_SDA_PIN), scl=Pin(cfg.I2C_SCL_PIN), freq=cfg.I2C_FREQ_HZ)
     pca_ok = True
@@ -152,7 +186,13 @@ def main():
         pca_ok = False
         pca = _DummyPCA9685()
     arm = ServoArm(pca)
-    arm.init_home()
+    oled = DistanceDisplay(
+        i2c,
+        addr=cfg.OLED_ADDR,
+        width=cfg.OLED_WIDTH,
+        height=cfg.OLED_HEIGHT,
+        update_ms=cfg.OLED_UPDATE_MS,
+    )
 
     rcwl = UltrasonicSensor(cfg.RCWL_TRIG_PIN, cfg.RCWL_ECHO_PIN)
     led = Pin(cfg.LED_PIN, Pin.OUT)
@@ -165,9 +205,12 @@ def main():
     if not pca_ok:
         link.send_event("ERROR", message="Khong tim thay PCA9685 (I2C ENODEV) - Kiem tra day SDA(21)/SCL(22) hoac nguon")
 
+    _run_boot_sequence(arm, link, btn_mode, btn_home, joy_select, joy_angle)
+
     init_dist = rcwl.read_cm()
     init_led = init_dist is not None and cfg.LED_DETECT_MIN_CM <= init_dist <= cfg.LED_DETECT_MAX_CM
     led.value(1 if init_led else 0)
+    oled.show_distance(init_dist, force=True)
 
     state = {
         "mode": "PC_LINK",
@@ -199,6 +242,7 @@ def main():
         led.value(1 if led_on else 0)
         state["distance_cm"] = dist_cm
         state["led"] = led_on
+        oled.show_distance(dist_cm, now_ms)
 
         dist_changed = (dist_cm != last_sent_dist) and (
             dist_cm is None or last_sent_dist is None or abs(dist_cm - last_sent_dist) >= 0.5

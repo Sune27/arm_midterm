@@ -16,6 +16,7 @@ from serial.tools import list_ports
 FILES = [
     "boot.py",
     "config.py",
+    "oled.py",
     "pca9685.py",
     "servo_arm.py",
     "sensors.py",

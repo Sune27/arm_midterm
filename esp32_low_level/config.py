@@ -2,12 +2,18 @@
 config.py - Cau hinh phan cung va gioi han an toan (viet theo huong thu tuc).
 """
 
-# --- Bus I2C (PCA9685) ---
+# --- Bus I2C (PCA9685 + OLED SSD1306) ---
 I2C_SDA_PIN = 21
 I2C_SCL_PIN = 22
 I2C_FREQ_HZ = 400000
 PCA9685_ADDR = 0x40
 PWM_FREQ_HZ = 50
+
+# --- Man hinh OLED 0.96 inch I2C 128x64 (SSD1306) ---
+OLED_ADDR = 0x3C
+OLED_WIDTH = 128
+OLED_HEIGHT = 64
+OLED_UPDATE_MS = 200
 
 # --- Do rong xung servo (microseconds) ---
 SERVO_MIN_US = 500
@@ -25,15 +31,25 @@ JOINT_LIMITS = (
     (25.0, 130.0),   # J3: Elbow (Khuyu)
     (10.0, 170.0),   # J4: Wrist Pitch (Co tay len/xuong)
     (0.0, 180.0),    # J5: Wrist Roll (Xoay co tay)
-    (20.0, 100.0),   # J6: Gripper (Kep: 20 mo -> 100 dong)
+    (20.0, 70.0),    # J6: Gripper (Kep: 20 mo -> 70 max)
 )
 
-# Che do dong/mo kep J6 (chi 2 trang thai OPEN / CLOSE)
-GRIPPER_OPEN_DEG = 70.0
-GRIPPER_CLOSE_DEG = 95.0
+# Che do dong/mo kep J6
+GRIPPER_OPEN_DEG = 20.0
+GRIPPER_CLOSE_DEG = 52.0
 
-# Goc mac dinh khi khoi dong / ve Home
-HOME_ANGLES = (90.0, 125.0, 100.0, 170.0, 90.0, GRIPPER_OPEN_DEG)
+# --- Cau hinh 2 muc Home khi khoi dong ---
+# False: moi cam dien vao thang Home 2 | True: Home 1 -> cho on dinh -> noi suy ve Home 2
+ENABLE_BOOT_HOME = False
+# Home 1 (chi dung luc moi cam dien khi ENABLE_BOOT_HOME = True, hoac lenh SHUTDOWN)
+BOOT_HOME_ANGLES = (90.0, 80.0, 110.0, 100.0, 90.0, GRIPPER_CLOSE_DEG)
+BOOT_INIT_STEP_DELAY_MS = 1000  # Gian cach cap xung tung khop luc moi bat nguon (ms)
+BOOT_STABILIZE_MS = 1000        # Thoi gian cho on dinh dien tai Home 1 truoc khi ve Home 2 (ms)
+BOOT_TO_HOME_STEP_MS = 1000     # Thoi gian noi suy moi khop khi chuyen tu Home 1 -> Home 2 (ms)
+BOOT_TO_HOME_PAUSE_MS = 500     # Thoi gian nghi giua cac khop khi chuyen tu Home 1 -> Home 2 (ms)
+
+# Home 2 (Home chuan cua he thong, dung cho nut SW2, lenh HOME va sau chu trinh AUTO)
+HOME_ANGLES = (90.0, 125.0, 125.0, 100.0, 90.0, GRIPPER_OPEN_DEG)
 
 # --- Cam bien sieu am RCWL-1601 & LED bao vat ---
 RCWL_TRIG_PIN = 27
