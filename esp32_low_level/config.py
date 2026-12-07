@@ -44,15 +44,11 @@ BOOT_INIT_STEP_DELAY_MS = 1000  # Gian cach cap xung tung khop luc moi bat nguon
 # Vi tri Home chuan cua he thong (dung khi khoi dong, nut SW2, lenh HOME va sau chu trinh AUTO)
 HOME_ANGLES = (90.0, 125.0, 125.0, 100.0, 180.0, GRIPPER_OPEN_DEG)
 
-# --- Cam bien sieu am RCWL-1601 & LED bao vat ---
+# --- Cam bien sieu am RCWL-1601 ---
 RCWL_TRIG_PIN = 27
 RCWL_ECHO_PIN = 14
-DETECT_MIN_CM = 3.0
-DETECT_MAX_CM = 12.0
-
-LED_PIN = 13
-LED_DETECT_MIN_CM = 13.0
-LED_DETECT_MAX_CM = 18.0
+DETECT_MIN_CM = 13.0
+DETECT_MAX_CM = 18.0
 
 # --- 2 Module Joystick HW-504 ---
 # Joystick 1: Truc X1 (32) chon khop (J1 <-> J6), nut SW1 (33) doi che do
@@ -68,7 +64,7 @@ JOY_CENTER = 2048
 JOY_DEADZONE = 1800
 JOY_STEP_DEG = 1.0
 
-# --- Kich ban Auto Pick-and-Place (kich hoat bang gat Joystick 2 khi LED sang) ---
+# --- Kich ban Auto Pick-and-Place (kich hoat bang gat Joystick 2 khi RCWL phat hien vat trong 13..18 cm) ---
 # Moi buoc: (danh sach 6 goc [J1..J6], thoi gian di chuyen ms) - CHI THAY DOI 1 KHOP MOI BUOC
 # Sau buoc cuoi cung, tay may se tu dong ve Home tuan tu (J1 -> J2 -> J6 -> J3 -> J4 -> J5)
 AUTO_STEP_PAUSE_MS = 500

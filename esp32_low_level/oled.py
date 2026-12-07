@@ -99,7 +99,7 @@ class DistanceDisplay:
         self.width = width
         self.height = height
         self.update_ms = update_ms
-        self._last_text = None
+        self._last_state = None
         self._last_update_ms = 0
         self._char_buf = bytearray(8)
         self._char_fb = framebuf.FrameBuffer(self._char_buf, 8, 8, framebuf.MONO_HLSB)
@@ -138,7 +138,7 @@ class DistanceDisplay:
             text = "{:.0f} cm".format(dist_cm)
         return text
 
-    def show_distance(self, dist_cm, now_ms=None, force=False):
+    def show_distance(self, dist_cm, now_ms=None, detected=False, force=False):
         if self.oled is None:
             return
 
@@ -149,23 +149,33 @@ class DistanceDisplay:
             return
 
         text = self._format_distance(dist_cm)
-        if not force and text == self._last_text:
+        is_detected = bool(detected)
+        state = (text, is_detected)
+        if not force and state == self._last_state:
             return
 
         self._last_update_ms = now_ms
-        self._last_text = text
+        self._last_state = state
 
         try:
             self.oled.fill(0)
             title = "KHOANG CACH"
             title_x = max(0, (self.width - len(title) * 8) // 2)
             self.oled.text(title, title_x, 4, 1)
-            self.oled.hline(0, 16, self.width, 1)
+            self.oled.hline(0, 15, self.width, 1)
 
             scale = 2
             text_w = len(text) * 8 * scale
             text_x = max(0, (self.width - text_w) // 2)
-            self._draw_scaled_text(text, text_x, 32, scale=scale)
+            self._draw_scaled_text(text, text_x, 22, scale=scale)
+
+            if is_detected:
+                msg = "PHAT HIEN VAT"
+                msg_w = len(msg) * 8
+                msg_x = max(0, (self.width - msg_w) // 2)
+                self.oled.fill_rect(6, 46, self.width - 12, 14, 1)
+                self.oled.text(msg, msg_x, 49, 0)
+
             self.oled.show()
         except OSError:
             pass

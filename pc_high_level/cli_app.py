@@ -77,7 +77,7 @@ class RobotCLIApp:
         self.homing = False
         self.auto_running = False
         self.distance_cm = None
-        self.led_on = False
+        self.object_detected = False
         self.auto_port = auto_port
         self._logs = deque(maxlen=5)
         self._log_lock = threading.Lock()
@@ -119,8 +119,8 @@ class RobotCLIApp:
             self.selected_joint = data["joint"]
         if "distance_cm" in data:
             self.distance_cm = data["distance_cm"]
-        if "led" in data:
-            self.led_on = bool(data["led"])
+        if "detected" in data:
+            self.object_detected = bool(data["detected"])
         if "homing" in data:
             self.homing = bool(data["homing"])
 
@@ -261,13 +261,13 @@ class RobotCLIApp:
         if self.distance_cm is None:
             dist_str = self._color_text("--.- cm", _Ansi.DIM)
         else:
-            in_led_range = 5.0 <= self.distance_cm <= 12.0
-            dist_color = _Ansi.BOLD + _Ansi.GREEN if in_led_range else _Ansi.BOLD + _Ansi.CYAN
+            in_detect_range = 13.0 <= self.distance_cm <= 18.0
+            dist_color = _Ansi.BOLD + _Ansi.GREEN if in_detect_range else _Ansi.BOLD + _Ansi.CYAN
             dist_str = self._color_text(f"{self.distance_cm:>5.1f} cm", dist_color)
-        led_str = self._color_text("ON ", _Ansi.BOLD + _Ansi.GREEN) if self.led_on else self._color_text("OFF", _Ansi.DIM)
+        det_str = self._color_text("CO   ", _Ansi.BOLD + _Ansi.GREEN) if self.object_detected else self._color_text("KHONG", _Ansi.DIM)
         lines.append(
             f"  {self._color_text('RCWL-1601 (Sieu am)', _Ansi.WHITE):<37}"
-            f" : {dist_str}  |  LED (GPIO13): {led_str}"
+            f" : {dist_str}  |  Vat: {det_str}"
             f"  {self._color_text('[13..18 cm]', _Ansi.DIM)}"
         )
         lines.append(thin_sep)

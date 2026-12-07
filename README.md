@@ -4,7 +4,7 @@ Hệ thống điều khiển cánh tay robot 6 bậc tự do (6-DOF) viết **10
 
 * **Kiến trúc rõ ràng:** `config.py` và `main.py` viết theo hướng **thủ tục**, các module phần cứng / giao thức / giao diện viết theo **hướng đối tượng (OOP)**.
 * **Chuyển động mượt & bảo vệ nguồn:** Nội suy **Cosine Ease-in-out (S-curve)** giảm giật servo; xuất xung PWM **lệch pha** trên PCA9685 để 6 servo không hút dòng khởi động cùng lúc; khởi động tuần tự vào vị trí Home.
-* **3 chế độ hoạt động:** `JOYSTICK` (điều khiển tay bằng 2 Joystick HW-504), `AUTO` (tự động gắp-thả kết hợp cảm biến siêu âm RCWL-1601 & LED báo vật), và `PC_LINK` (điều khiển & Teach/Playback qua CMD/PowerShell).
+* **3 chế độ hoạt động:** `JOYSTICK` (điều khiển tay bằng 2 Joystick HW-504), `AUTO` (tự động gắp-thả kết hợp cảm biến siêu âm RCWL-1601), và `PC_LINK` (điều khiển & Teach/Playback qua CMD/PowerShell).
 * **Hiển thị trực quan:** Màn hình **OLED 0.96" I2C (SSD1306)** hiển thị khoảng cách đo từ cảm biến siêu âm theo thời gian thực.
 
 ---
@@ -22,8 +22,7 @@ Hệ thống điều khiển cánh tay robot 6 bậc tự do (6-DOF) viết **10
 | :--- | :--- | :--- | :--- |
 | **PCA9685** (`0x40`) | `SDA` / `SCL` | `GPIO 21` / `GPIO 22` | Bus I2C 400 kHz, xuất PWM 50 Hz cho 6 servo |
 | **OLED 0.96" SSD1306** (`0x3C`) | `SDA` / `SCL` | `GPIO 21` / `GPIO 22` | Dùng chung bus I2C với PCA9685, nguồn `3.3V / GND` |
-| **RCWL-1601** (Siêu âm) | `TRIG` / `ECHO` | `GPIO 27` / `GPIO 14` | Nguồn `3.3V / GND`, lọc trung vị 5 mẫu |
-| **LED báo vật** | `Anode (+)` | `GPIO 13` | Sáng khi vật nằm trong khoảng **`13 – 18 cm`** (kèm trở hạn dòng) |
+| **RCWL-1601** (Siêu âm) | `TRIG` / `ECHO` | `GPIO 27` / `GPIO 14` | Nguồn `3.3V / GND`, phát hiện vật trong **`13 – 18 cm`** (lọc trung vị 5 mẫu) |
 | **Joystick 1 (HW-504)** | `VRx` / `SW` | `GPIO 32` / `GPIO 33` | Gạt hết biên `VRx1` chọn khớp `J1..J6`; nhấn `SW1` đổi chế độ |
 | **Joystick 2 (HW-504)** | `VRx` / `SW` | `GPIO 25` / `GPIO 26` | Gạt hết biên `VRx2` chỉnh góc (hoặc kích hoạt AUTO); nhấn `SW2` về Home |
 | *(Nguồn 2 Joystick)* | `+5V` / `GND` | `3.3V` / `GND` | Cấp `3.3V` để ADC 12-bit của ESP32 đọc đúng dải |
@@ -56,8 +55,8 @@ Nhấn nút **SW1 (GPIO 33)** hoặc gửi lệnh `mode <TÊN_CHẾ_ĐỘ>` từ
    * Nhấn **SW2 (`GPIO 26`)** để đưa tay máy về vị trí **Home** tuần tự.
 
 2. **`AUTO` (Tự động gắp-thả theo cảm biến):**
-   * Khi cảm biến siêu âm RCWL-1601 phát hiện vật trong khoảng **`13 – 18 cm`**, **LED `GPIO 13`** bật sáng.
-   * Khi LED đang sáng, **gạt hết biên Joystick 2 (`GPIO 25`)** sang trái hoặc phải để kích hoạt chu trình gắp-thả **9 bước** (`1000 ms/bước`, nghỉ `500 ms` giữa các bước):
+   * Cảm biến siêu âm RCWL-1601 đo khoảng cách liên tục và hiển thị lên **OLED 0.96"**.
+   * Khi vật nằm trong ngưỡng phát hiện **`13 – 18 cm`**, **gạt hết biên Joystick 2 (`GPIO 25`)** sang trái hoặc phải để kích hoạt chu trình gắp-thả **9 bước** (`1000 ms/bước`, nghỉ `500 ms` giữa các bước):
      1. Về **Home** `(90, 125, 125, 100, 180, 20)`
      2. Hạ cổ tay `J4 → 74°`
      3. Hạ vai `J2 → 78°`

@@ -29,16 +29,15 @@ def _drain_auto_inputs(arm, link, btn_mode, btn_home, joy_select, joy_angle):
             return True
 
 
-def run_auto_sequence(arm, link, state, led, btn_mode, btn_home, joy_select, joy_angle):
-    """Chay kich ban gap-tha, giu nguyen LED ON & gia tri RCWL cho toi khi ve Home xong."""
-    led.value(1)
-    state["led"] = True
+def run_auto_sequence(arm, link, state, btn_mode, btn_home, joy_select, joy_angle):
+    """Chay kich ban gap-tha, giu nguyen trang thai phat hien vat & gia tri RCWL cho toi khi ve Home xong."""
+    state["detected"] = True
     link.send_event(
         "AUTO_START",
         mode=state["mode"],
         angles=arm.get_angles(),
         distance_cm=state.get("distance_cm"),
-        led=True,
+        detected=True,
     )
     last_sync_ms = time.ticks_ms()
 
@@ -130,7 +129,7 @@ def handle_pc_command(cmd, arm, link, state):
             estop=arm.is_estopped(),
             homing=arm.is_homing(),
             distance_cm=state.get("distance_cm"),
-            led=state.get("led", False),
+            detected=state.get("detected", False),
         )
 
 
@@ -162,8 +161,6 @@ def main():
     )
 
     rcwl = UltrasonicSensor(cfg.RCWL_TRIG_PIN, cfg.RCWL_ECHO_PIN)
-    led = Pin(cfg.LED_PIN, Pin.OUT)
-    led.value(0)
     joy_select = JoystickAxis(cfg.JOY1_X_PIN)
     joy_angle = JoystickAxis(cfg.JOY2_X_PIN)
     btn_mode = Button(cfg.BTN1_SW_PIN)
@@ -175,20 +172,19 @@ def main():
     arm.init_home()
 
     init_dist = rcwl.read_cm()
-    init_led = init_dist is not None and cfg.LED_DETECT_MIN_CM <= init_dist <= cfg.LED_DETECT_MAX_CM
-    led.value(1 if init_led else 0)
-    oled.show_distance(init_dist, force=True)
+    init_detected = init_dist is not None and cfg.DETECT_MIN_CM <= init_dist <= cfg.DETECT_MAX_CM
+    oled.show_distance(init_dist, detected=init_detected, force=True)
 
     state = {
         "mode": "PC_LINK",
         "selected_joint": 0,
         "last_auto_ms": 0,
         "distance_cm": init_dist,
-        "led": init_led,
+        "detected": init_detected,
     }
     last_sensor_ms = 0
     last_sent_dist = init_dist
-    last_sent_led = init_led
+    last_sent_detected = init_detected
     last_joy_sync_ms = 0
 
     link.send_event(
@@ -197,28 +193,27 @@ def main():
         joint=state["selected_joint"] + 1,
         angles=arm.get_angles(),
         distance_cm=init_dist,
-        led=init_led,
+        detected=init_detected,
     )
 
     while True:
         now_ms = time.ticks_ms()
 
-        # 0. Doc cam bien RCWL-1601 & bat LED GPIO 13 khi vat trong 13..18 cm
+        # 0. Doc cam bien RCWL-1601 & kiem tra vat trong nguong 13..18 cm
         dist_cm = rcwl.read_cm()
-        led_on = dist_cm is not None and cfg.LED_DETECT_MIN_CM <= dist_cm <= cfg.LED_DETECT_MAX_CM
-        led.value(1 if led_on else 0)
+        detected = dist_cm is not None and cfg.DETECT_MIN_CM <= dist_cm <= cfg.DETECT_MAX_CM
         state["distance_cm"] = dist_cm
-        state["led"] = led_on
-        oled.show_distance(dist_cm, now_ms)
+        state["detected"] = detected
+        oled.show_distance(dist_cm, now_ms, detected=detected)
 
         dist_changed = (dist_cm != last_sent_dist) and (
             dist_cm is None or last_sent_dist is None or abs(dist_cm - last_sent_dist) >= 0.5
         )
-        if (led_on != last_sent_led or dist_changed) and time.ticks_diff(now_ms, last_sensor_ms) >= 300:
-            link.send_event("SENSOR", distance_cm=dist_cm, led=led_on)
+        if (detected != last_sent_detected or dist_changed) and time.ticks_diff(now_ms, last_sensor_ms) >= 300:
+            link.send_event("SENSOR", distance_cm=dist_cm, detected=detected)
             last_sensor_ms = now_ms
             last_sent_dist = dist_cm
-            last_sent_led = led_on
+            last_sent_detected = detected
 
         # 1. Khoa hoan toan moi lenh khi robot dang quay ve Home cho toi khi ve du
         if arm.is_homing():
@@ -277,13 +272,13 @@ def main():
                         last_joy_sync_ms = now_ms
 
             elif state["mode"] == "AUTO":
-                # Trong AUTO: khi RCWL phat hien vat (LED dang sang), gat het bien Joystick 2 de chay gap-tha
-                if joy_angle.read_edge_direction() != 0 and state["led"]:
-                    run_auto_sequence(arm, link, state, led, btn_mode, btn_home, joy_select, joy_angle)
-                    # Ep cap nhat lai RCWL & LED ngay sau khi gap xong
+                # Trong AUTO: khi RCWL phat hien vat trong 13..18 cm, gat het bien Joystick 2 de chay gap-tha
+                if joy_angle.read_edge_direction() != 0 and state["detected"]:
+                    run_auto_sequence(arm, link, state, btn_mode, btn_home, joy_select, joy_angle)
+                    # Ep cap nhat lai RCWL ngay sau khi gap xong
                     last_sensor_ms = time.ticks_add(time.ticks_ms(), -500)
                     last_sent_dist = None
-                    last_sent_led = None
+                    last_sent_detected = None
 
             arm.update()
 
