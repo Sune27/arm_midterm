@@ -6,7 +6,6 @@ import math
 import time
 
 from config import (
-    BOOT_HOME_ANGLES,
     BOOT_INIT_STEP_DELAY_MS,
     GRIPPER_CLOSE_DEG,
     GRIPPER_OPEN_DEG,
@@ -19,8 +18,7 @@ from config import (
     SERVO_MIN_US,
 )
 
-HOME_ORDER = (0, 1, 5, 2, 3, 4)          # Thu tu ve Home: J1 -> J2 -> J6 -> J3 -> J4 -> J5
-BOOT_TO_HOME_ORDER = (0, 1, 2, 3, 4, 5)  # Thu tu tu Boot Home -> Home: J1 -> J2 -> J3 -> J4 -> J5 -> J6
+HOME_ORDER = (0, 1, 5, 2, 3, 4)  # Thu tu ve Home: J1 -> J2 -> J6 -> J3 -> J4 -> J5
 
 
 class Joint:
@@ -83,13 +81,13 @@ class ServoArm:
         self._home_pause_start_ms = 0
 
     def init_home(self, angles=None, step_delay_ms=BOOT_INIT_STEP_DELAY_MS):
-        """Khoi dong tuan tu tung khop (J1 -> J6 -> J5 -> J4 -> J3 -> J2) ve Home 1 (BOOT_HOME_ANGLES)."""
+        """Khoi dong tuan tu tung khop (J1 -> J2 -> J6 -> J3 -> J4 -> J5) ve Home (HOME_ANGLES)."""
         self._estopped = False
-        boot_angles = BOOT_HOME_ANGLES if angles is None else angles
+        init_angles = HOME_ANGLES if angles is None else angles
         delay = max(0, int(step_delay_ms))
         for idx in HOME_ORDER:
             joint = self.joints[idx]
-            val = self._normalize_gripper(boot_angles[idx]) if idx == NUM_JOINTS - 1 else boot_angles[idx]
+            val = self._normalize_gripper(init_angles[idx]) if idx == NUM_JOINTS - 1 else init_angles[idx]
             self._write_joint(joint, val)
             joint.start_deg = joint.current_deg
             joint.target_deg = joint.current_deg
@@ -186,18 +184,8 @@ class ServoArm:
         return True
 
     def move_home(self, duration_ms=1000, pause_ms=500):
-        """Dua tay may lan luot ve vi tri Home 2 (HOME_ANGLES) theo thu tu J1 -> J2 -> J6 -> J3 -> J4 -> J5."""
+        """Dua tay may lan luot ve vi tri Home (HOME_ANGLES) theo thu tu J1 -> J2 -> J6 -> J3 -> J4 -> J5."""
         return self._move_sequential_to([j.home_deg for j in self.joints], duration_ms, pause_ms, order=HOME_ORDER)
-
-    def move_home_from_boot(self, duration_ms=1000, pause_ms=500):
-        """Dua tay may tu Boot Home -> Home 2 theo thu tu J1 -> J2 -> J3 -> J4 -> J5 -> J6."""
-        return self._move_sequential_to(
-            [j.home_deg for j in self.joints], duration_ms, pause_ms, order=BOOT_TO_HOME_ORDER
-        )
-
-    def move_boot_home(self, duration_ms=1000, pause_ms=500):
-        """Dua tay may lan luot ve vi tri Home 1 (BOOT_HOME_ANGLES) de chuan bi rut dien."""
-        return self._move_sequential_to(BOOT_HOME_ANGLES, duration_ms, pause_ms, order=HOME_ORDER)
 
     def update(self):
         """Cap nhat 1 buoc noi suy tuyen tinh (goi lien tuc trong vong lap chinh)."""

@@ -113,14 +113,6 @@ def handle_pc_command(cmd, arm, link, state):
                 link.send_event("HOMING_DONE", mode=state["mode"], angles=arm.get_angles())
         return
 
-    if action == "SHUTDOWN":
-        if state["mode"] == "PC_LINK":
-            if arm.move_boot_home(cmd.get("duration_ms", 1000), cmd.get("pause_ms", 500)):
-                link.send_event("HOMING_START", source="SHUTDOWN", mode=state["mode"], angles=arm.get_angles())
-            elif not arm.is_estopped():
-                link.send_event("HOMING_DONE", source="SHUTDOWN", mode=state["mode"], angles=arm.get_angles())
-        return
-
     if action == "MOVE":
         if state["mode"] == "PC_LINK":
             angles = cmd.get("angles")
@@ -152,31 +144,6 @@ class _DummyPCA9685:
         pass
 
 
-def _run_boot_sequence(arm, link, btn_mode, btn_home, joy_select, joy_angle):
-    """Quy trinh khoi dong: vao thang Home 2 (neu ENABLE_BOOT_HOME=False) hoac 2 buoc Home 1 -> Home 2."""
-    if not cfg.ENABLE_BOOT_HOME:
-        arm.init_home(cfg.HOME_ANGLES)
-        return
-
-    # Buoc 1: Co khop tuan tu ve Home 1 (BOOT_HOME_ANGLES)
-    arm.init_home()
-
-    # Buoc 2: Cho on dinh dien tai Home 1 (khoa nut/joystick/PC, chi cho phep ESTOP)
-    wait_start = time.ticks_ms()
-    while time.ticks_diff(time.ticks_ms(), wait_start) < cfg.BOOT_STABILIZE_MS:
-        if _drain_auto_inputs(arm, link, btn_mode, btn_home, joy_select, joy_angle):
-            return
-        time.sleep_ms(20)
-
-    # Buoc 3: Khoa cung va noi suy muot tuan tu tu Home 1 -> Home 2 (J1 -> J2 -> J3 -> J4 -> J5 -> J6)
-    if arm.move_home_from_boot(cfg.BOOT_TO_HOME_STEP_MS, cfg.BOOT_TO_HOME_PAUSE_MS):
-        while arm.is_homing():
-            if _drain_auto_inputs(arm, link, btn_mode, btn_home, joy_select, joy_angle):
-                return
-            arm.update()
-            time.sleep_ms(20)
-
-
 def main():
     i2c = I2C(0, sda=Pin(cfg.I2C_SDA_PIN), scl=Pin(cfg.I2C_SCL_PIN), freq=cfg.I2C_FREQ_HZ)
     pca_ok = True
@@ -205,7 +172,7 @@ def main():
     if not pca_ok:
         link.send_event("ERROR", message="Khong tim thay PCA9685 (I2C ENODEV) - Kiem tra day SDA(21)/SCL(22) hoac nguon")
 
-    _run_boot_sequence(arm, link, btn_mode, btn_home, joy_select, joy_angle)
+    arm.init_home()
 
     init_dist = rcwl.read_cm()
     init_led = init_dist is not None and cfg.LED_DETECT_MIN_CM <= init_dist <= cfg.LED_DETECT_MAX_CM
@@ -236,7 +203,7 @@ def main():
     while True:
         now_ms = time.ticks_ms()
 
-        # 0. Doc cam bien RCWL-1601 & bat LED GPIO 13 khi vat trong 5..12 cm
+        # 0. Doc cam bien RCWL-1601 & bat LED GPIO 13 khi vat trong 13..18 cm
         dist_cm = rcwl.read_cm()
         led_on = dist_cm is not None and cfg.LED_DETECT_MIN_CM <= dist_cm <= cfg.LED_DETECT_MAX_CM
         led.value(1 if led_on else 0)

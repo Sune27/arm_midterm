@@ -14,7 +14,6 @@ if os.name == "nt":
     import msvcrt
 
 from config import (
-    BOOT_HOME_ANGLES,
     GRIPPER_CLOSE_DEG,
     GRIPPER_OPEN_DEG,
     HOME_ANGLES,
@@ -269,7 +268,7 @@ class RobotCLIApp:
         lines.append(
             f"  {self._color_text('RCWL-1601 (Sieu am)', _Ansi.WHITE):<37}"
             f" : {dist_str}  |  LED (GPIO13): {led_str}"
-            f"  {self._color_text('[5..12 cm]', _Ansi.DIM)}"
+            f"  {self._color_text('[13..18 cm]', _Ansi.DIM)}"
         )
         lines.append(thin_sep)
         lines.append(self._color_text("MENU SO:", _Ansi.BOLD + _Ansi.YELLOW))
@@ -287,10 +286,7 @@ class RobotCLIApp:
         )
         lines.append(
             f"  {self._color_text('4.', _Ansi.YELLOW)} Hoi trang thai ESP32        "
-            f"{self._color_text('8.', _Ansi.MAGENTA)} Shutdown (Ve Boot Home)"
-        )
-        lines.append(
-            f"  {self._color_text('0.', _Ansi.DIM)} Thoat"
+            f"{self._color_text('0.', _Ansi.DIM)} Thoat"
         )
         lines.append(
             f"{self._color_text('LENH NHANH:', _Ansi.BOLD + _Ansi.CYAN)} "
@@ -299,7 +295,6 @@ class RobotCLIApp:
             f"{self._color_text('close', _Ansi.YELLOW)} | "
             f"{self._color_text('mode', _Ansi.GREEN)} <JOYSTICK|AUTO|PC_LINK> | "
             f"{self._color_text('home', _Ansi.GREEN)} | "
-            f"{self._color_text('shutdown', _Ansi.MAGENTA)} | "
             f"{self._color_text('run', _Ansi.GREEN)} <ten> | "
             f"{self._color_text('estop', _Ansi.RED)} | "
             f"{self._color_text('reset', _Ansi.GREEN)}"
@@ -493,15 +488,6 @@ class RobotCLIApp:
                 self.estop = True
                 self.client.send_command("ESTOP")
                 self._log("err", "[!] Da gui lenh E-STOP.")
-        elif head == "8" or head == "shutdown":
-            if not self._require_pc_link():
-                return True
-            if self.client.is_connected():
-                self.client.send_command("SHUTDOWN", duration_ms=1000, pause_ms=500)
-                self._log("warn", "[SHUTDOWN] Dang dua tay may ve Boot Home (co the rut dien khi hoan tat)...")
-            else:
-                self.angles = list(BOOT_HOME_ANGLES)
-                self._log("ok", "[OFFLINE] Da dua tay may ve Boot Home (san sang rut dien).")
         elif head in ("open", "close"):
             self.set_gripper(head)
         elif head == "move" and len(parts) >= 3:
