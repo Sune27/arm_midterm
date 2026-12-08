@@ -138,28 +138,33 @@ class DistanceDisplay:
             text = "{:.0f} cm".format(dist_cm)
         return text
 
-    def show_distance(self, dist_cm, now_ms=None, detected=False, force=False):
+    def show_distance(self, dist_cm, now_ms=None, detected=False, title="PC_LINK", force=False):
         if self.oled is None:
             return
 
         if now_ms is None:
             now_ms = time.ticks_ms()
 
-        if not force and time.ticks_diff(now_ms, self._last_update_ms) < self.update_ms:
-            return
-
         text = self._format_distance(dist_cm)
         is_detected = bool(detected)
-        state = (text, is_detected)
-        if not force and state == self._last_state:
-            return
+        state = ("DIST", title, text, is_detected)
+        immediate = (
+            self._last_state is None
+            or self._last_state[0] != "DIST"
+            or self._last_state[1] != title
+        )
+
+        if not force and not immediate:
+            if time.ticks_diff(now_ms, self._last_update_ms) < self.update_ms:
+                return
+            if state == self._last_state:
+                return
 
         self._last_update_ms = now_ms
         self._last_state = state
 
         try:
             self.oled.fill(0)
-            title = "KHOANG CACH"
             title_x = max(0, (self.width - len(title) * 8) // 2)
             self.oled.text(title, title_x, 4, 1)
             self.oled.hline(0, 15, self.width, 1)
@@ -175,6 +180,111 @@ class DistanceDisplay:
                 msg_x = max(0, (self.width - msg_w) // 2)
                 self.oled.fill_rect(6, 46, self.width - 12, 14, 1)
                 self.oled.text(msg, msg_x, 49, 0)
+
+            self.oled.show()
+        except OSError:
+            pass
+
+    def show_joystick(self, joint_num, angle_deg, num_joints=6, now_ms=None, force=False):
+        if self.oled is None:
+            return
+
+        if now_ms is None:
+            now_ms = time.ticks_ms()
+
+        angle_int = int(round(angle_deg))
+        main_text = "J{}: {}".format(joint_num, angle_int)
+        state = ("JOY", joint_num, angle_int)
+        immediate = (
+            self._last_state is None
+            or self._last_state[0] != "JOY"
+            or self._last_state[1] != joint_num
+        )
+
+        if not force and not immediate:
+            if time.ticks_diff(now_ms, self._last_update_ms) < self.update_ms:
+                return
+            if state == self._last_state:
+                return
+
+        self._last_update_ms = now_ms
+        self._last_state = state
+
+        try:
+            self.oled.fill(0)
+            title = "JOYSTICK"
+            title_x = max(0, (self.width - len(title) * 8) // 2)
+            self.oled.text(title, title_x, 4, 1)
+            self.oled.hline(0, 15, self.width, 1)
+
+            scale = 2
+            deg_gap = 2
+            deg_size = 4
+            text_w = len(main_text) * 8 * scale
+            total_w = text_w + deg_gap + deg_size
+            text_x = max(0, (self.width - total_w) // 2)
+            self._draw_scaled_text(main_text, text_x, 22, scale=scale)
+            # Ve ky hieu do (vong tron nho) ben phai so goc
+            self.oled.rect(text_x + text_w + deg_gap, 22, deg_size, deg_size, 1)
+
+            # Thanh chi bao J1..J6 o day man hinh, highlight khop dang chon
+            slot_w = 20
+            bar_w = num_joints * slot_w
+            start_x = max(0, (self.width - bar_w) // 2)
+            for idx in range(num_joints):
+                j_num = idx + 1
+                x0 = start_x + idx * slot_w
+                label = "J{}".format(j_num)
+                if j_num == joint_num:
+                    self.oled.fill_rect(x0, 48, slot_w, 12, 1)
+                    self.oled.text(label, x0 + 2, 50, 0)
+                else:
+                    self.oled.text(label, x0 + 2, 50, 1)
+
+            self.oled.show()
+        except OSError:
+            pass
+
+    def show_auto(self, step_text, detail_text, progress=0.0, force=False):
+        if self.oled is None:
+            return
+
+        if progress < 0.0:
+            progress = 0.0
+        elif progress > 1.0:
+            progress = 1.0
+
+        pct = int(round(progress * 100))
+        state = ("AUTO", step_text, detail_text, pct)
+        if not force and state == self._last_state:
+            return
+
+        self._last_update_ms = time.ticks_ms()
+        self._last_state = state
+
+        try:
+            self.oled.fill(0)
+
+            title = "AUTO RUNNING"
+            title_x = max(0, (self.width - len(title) * 8) // 2)
+            self.oled.text(title, title_x, 2, 1)
+            self.oled.hline(0, 12, self.width, 1)
+
+            step_x = max(0, (self.width - len(step_text) * 8) // 2)
+            self.oled.text(step_text, step_x, 17, 1)
+
+            detail_x = max(0, (self.width - len(detail_text) * 8) // 2)
+            self.oled.text(detail_text, detail_x, 31, 1)
+
+            # Thanh tien do o day man hinh
+            bar_x = 8
+            bar_y = 47
+            bar_w = self.width - 16
+            bar_h = 12
+            self.oled.rect(bar_x, bar_y, bar_w, bar_h, 1)
+            fill_w = int((bar_w - 4) * progress)
+            if fill_w > 0:
+                self.oled.fill_rect(bar_x + 2, bar_y + 2, fill_w, bar_h - 4, 1)
 
             self.oled.show()
         except OSError:

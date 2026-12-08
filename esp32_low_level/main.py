@@ -29,8 +29,26 @@ def _drain_auto_inputs(arm, link, btn_mode, btn_home, joy_select, joy_angle):
             return True
 
 
-def run_auto_sequence(arm, link, state, btn_mode, btn_home, joy_select, joy_angle):
-    """Chay kich ban gap-tha, giu nguyen trang thai phat hien vat & gia tri RCWL cho toi khi ve Home xong."""
+def _format_auto_detail(current_angles, target_angles):
+    """Tao chuoi hien thi cho tung buoc AUTO: 'HOME' hoac 'J2 125->78'."""
+    if tuple(target_angles) == cfg.HOME_ANGLES:
+        return "HOME"
+    changed = [
+        i for i in range(len(target_angles))
+        if abs(target_angles[i] - current_angles[i]) >= 0.5
+    ]
+    if not changed:
+        return "HOLD"
+    idx = changed[0]
+    return "J{} {}->{}".format(
+        idx + 1,
+        int(round(current_angles[idx])),
+        int(round(target_angles[idx])),
+    )
+
+
+def run_auto_sequence(arm, link, oled, state, btn_mode, btn_home, joy_select, joy_angle):
+    """Chay kich ban gap-tha, cap nhat tien trinh len OLED cho toi khi ve Home xong."""
     state["detected"] = True
     link.send_event(
         "AUTO_START",
@@ -40,10 +58,18 @@ def run_auto_sequence(arm, link, state, btn_mode, btn_home, joy_select, joy_angl
         detected=True,
     )
     last_sync_ms = time.ticks_ms()
+    total_steps = len(cfg.AUTO_PICK_PLACE_STEPS)
+    total_units = total_steps + 1  # +1 cho buoc ve Home cuoi
 
-    for angles, dur_ms in cfg.AUTO_PICK_PLACE_STEPS:
+    for step_idx, (angles, dur_ms) in enumerate(cfg.AUTO_PICK_PLACE_STEPS, 1):
         if arm.is_estopped():
             return
+        detail = _format_auto_detail(arm.get_angles(), angles)
+        oled.show_auto(
+            "STEP {}/{}".format(step_idx, total_steps),
+            detail,
+            float(step_idx) / float(total_units),
+        )
         arm.move_to(angles, dur_ms)
         while arm.update():
             if _drain_auto_inputs(arm, link, btn_mode, btn_home, joy_select, joy_angle):
@@ -64,8 +90,9 @@ def run_auto_sequence(arm, link, state, btn_mode, btn_home, joy_select, joy_angl
                 return
             time.sleep_ms(20)
 
-    # Ket thuc buoc tha cuoi -> tu dong ve Home tuan tu (J1 -> J6 -> J5 -> J4 -> J3 -> J2)
+    # Ket thuc buoc tha cuoi -> tu dong ve Home tuan tu (J1 -> J2 -> J6 -> J3 -> J4 -> J5)
     if arm.move_home():
+        oled.show_auto("FINISH", "HOME", 1.0)
         while arm.is_homing():
             if _drain_auto_inputs(arm, link, btn_mode, btn_home, joy_select, joy_angle):
                 return
@@ -173,7 +200,7 @@ def main():
 
     init_dist = rcwl.read_cm()
     init_detected = init_dist is not None and cfg.DETECT_MIN_CM <= init_dist <= cfg.DETECT_MAX_CM
-    oled.show_distance(init_dist, detected=init_detected, force=True)
+    oled.show_distance(init_dist, detected=init_detected, title="PC_LINK", force=True)
 
     state = {
         "mode": "PC_LINK",
@@ -204,7 +231,17 @@ def main():
         detected = dist_cm is not None and cfg.DETECT_MIN_CM <= dist_cm <= cfg.DETECT_MAX_CM
         state["distance_cm"] = dist_cm
         state["detected"] = detected
-        oled.show_distance(dist_cm, now_ms, detected=detected)
+        if state["mode"] == "JOYSTICK":
+            sel_idx = state["selected_joint"]
+            oled.show_joystick(
+                sel_idx + 1,
+                arm.joints[sel_idx].current_deg,
+                num_joints=cfg.NUM_JOINTS,
+                now_ms=now_ms,
+            )
+        else:
+            oled_title = "AUTO MODE" if state["mode"] == "AUTO" else state["mode"]
+            oled.show_distance(dist_cm, now_ms, detected=detected, title=oled_title)
 
         dist_changed = (dist_cm != last_sent_dist) and (
             dist_cm is None or last_sent_dist is None or abs(dist_cm - last_sent_dist) >= 0.5
@@ -274,7 +311,7 @@ def main():
             elif state["mode"] == "AUTO":
                 # Trong AUTO: khi RCWL phat hien vat trong 13..18 cm, gat het bien Joystick 2 de chay gap-tha
                 if joy_angle.read_edge_direction() != 0 and state["detected"]:
-                    run_auto_sequence(arm, link, state, btn_mode, btn_home, joy_select, joy_angle)
+                    run_auto_sequence(arm, link, oled, state, btn_mode, btn_home, joy_select, joy_angle)
                     # Ep cap nhat lai RCWL ngay sau khi gap xong
                     last_sensor_ms = time.ticks_add(time.ticks_ms(), -500)
                     last_sent_dist = None
