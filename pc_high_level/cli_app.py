@@ -98,6 +98,7 @@ class RobotCLIApp:
             "JOYSTICK": _Ansi.BOLD + _Ansi.CYAN,
             "AUTO": _Ansi.BOLD + _Ansi.YELLOW,
             "PC_LINK": _Ansi.BOLD + _Ansi.MAGENTA,
+            "VISION": _Ansi.BOLD + _Ansi.GREEN,
         }
         return self._color_text(self.mode, colors.get(self.mode, _Ansi.WHITE))
 
@@ -138,10 +139,18 @@ class RobotCLIApp:
             self._log("ok", "[HOME] Da ve Home hoan tat - da mo khoa dieu khien.")
         elif ev == "AUTO_START":
             self.auto_running = True
-            self._log("warn", "[AUTO] Dang chay chu trinh gap-tha (khoa lenh, chi cho phep ESTOP)...")
+            color = data.get("color")
+            if color:
+                self._log("warn", f"[VISION - {color}] Dang chay chu trinh gap-tha mau {color}...")
+            else:
+                self._log("warn", "[AUTO] Dang chay chu trinh gap-tha (khoa lenh, chi cho phep ESTOP)...")
         elif ev == "AUTO_DONE":
             self.auto_running = False
-            self._log("ok", "[AUTO] Hoan thanh chu trinh gap-tha va ve Home!")
+            color = data.get("color")
+            if color:
+                self._log("ok", f"[VISION - {color}] Hoan thanh gap-tha mau {color} va ve Home!")
+            else:
+                self._log("ok", "[AUTO] Hoan thanh chu trinh gap-tha va ve Home!")
         elif ev == "ESTOP":
             self.estop = True
             self.homing = False
@@ -457,8 +466,8 @@ class RobotCLIApp:
                 self.angles = list(HOME_ANGLES)
                 self._log("ok", "[OFFLINE] Da dua tay may ve Home.")
         elif head == "3":
-            m = prompt("  Nhap Mode (JOYSTICK / AUTO / PC_LINK): ").strip().upper()
-            if m in ("JOYSTICK", "AUTO", "PC_LINK"):
+            m = prompt("  Nhap Mode (JOYSTICK / AUTO / PC_LINK / VISION): ").strip().upper()
+            if m in ("JOYSTICK", "AUTO", "PC_LINK", "VISION"):
                 self.mode = m
                 self.client.send_command("MODE", value=m)
                 self._log("ok", f"[OK] Mode -> {m}")
@@ -505,12 +514,12 @@ class RobotCLIApp:
                 self._log("err", "[!] Cu phap dung: move <1..5> <goc> hoac move 6 <open|close>")
         elif head == "mode" and len(parts) >= 2:
             m = parts[1].upper()
-            if m in ("JOYSTICK", "AUTO", "PC_LINK"):
+            if m in ("JOYSTICK", "AUTO", "PC_LINK", "VISION"):
                 self.mode = m
                 self.client.send_command("MODE", value=m)
                 self._log("ok", f"[OK] Mode -> {m}")
             else:
-                self._log("err", "[!] Mode khong hop le (JOYSTICK / AUTO / PC_LINK).")
+                self._log("err", "[!] Mode khong hop le (JOYSTICK / AUTO / PC_LINK / VISION).")
         elif head == "run":
             if not self._require_pc_link():
                 return True

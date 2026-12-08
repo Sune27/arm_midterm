@@ -43,6 +43,20 @@ def color_shares(frame, box):
     return tuple(int(value) for value in shares)
 
 
+def classify_red_blue(shares, min_share=200):
+    """Return 'RED', 'BLUE', or None when that color leads chromatic pixels in the ROI."""
+    if not shares:
+        return None
+    red = shares[0]
+    blue = shares[5]
+    best_chromatic = max(shares[:9])
+    if red >= min_share and red == best_chromatic and red > blue:
+        return "RED"
+    if blue >= min_share and blue == best_chromatic and blue > red:
+        return "BLUE"
+    return None
+
+
 class ColorRegionPreview(tk.Frame):
     def __init__(self, parent):
         super().__init__(parent, bg=WHITE)
@@ -212,3 +226,6 @@ class ColorRegionPreview(tk.Frame):
             self.bar.itemconfigure(self.segments[i], state="normal" if shares[i] else "hidden")
             x = end
         return ranked
+
+    def detected_target_color(self, min_share=200):
+        return classify_red_blue(self.shares, min_share=min_share)

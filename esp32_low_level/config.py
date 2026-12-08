@@ -64,21 +64,34 @@ JOY_CENTER = 2048
 JOY_DEADZONE = 1800
 JOY_STEP_DEG = 1.0
 
-# --- Kich ban Auto Pick-and-Place (kich hoat bang gat Joystick 2 khi RCWL phat hien vat trong 13..18 cm) ---
+# --- Kich ban Auto Pick-and-Place (AUTO gat Joystick 2 & VISION phan loai mau RED/BLUE) ---
 # Moi buoc: (danh sach 6 goc [J1..J6], thoi gian di chuyen ms) - CHI THAY DOI 1 KHOP MOI BUOC
 # Sau buoc cuoi cung, tay may se tu dong ve Home tuan tu (J1 -> J2 -> J6 -> J3 -> J4 -> J5)
 AUTO_STEP_PAUSE_MS = 500
-AUTO_PICK_PLACE_STEPS = (
+AUTO_PICK_STEPS = (
     (HOME_ANGLES, 1000),                                            # 1. [HOME] Ve vi tri Home
     ((100.0, 125.0, 125.0, 63.0, 180.0, GRIPPER_OPEN_DEG), 1000),   # 2. [J4] Ha co tay xuong 63
     ((100.0, 75.0, 125.0, 63.0, 180.0, GRIPPER_OPEN_DEG), 1000),    # 3. [J2] Ha vai xuong 75
     ((100.0, 75.0, 125.0, 63.0, 180.0, GRIPPER_CLOSE_DEG), 1000),   # 4. [J6] Dong kep gap vat
     ((100.0, 110.0, 125.0, 63.0, 180.0, GRIPPER_CLOSE_DEG), 1000),  # 5. [J2] Nhac vai len 110
-    ((45.0, 110.0, 125.0, 63.0, 180.0, GRIPPER_CLOSE_DEG), 1000),   # 6. [J1] Xoay de sang 45
-    ((45.0, 75.0, 125.0, 63.0, 180.0, GRIPPER_CLOSE_DEG), 1000),    # 7. [J2] Ha vai xuong 75 (diem tha)
-    ((45.0, 75.0, 125.0, 63.0, 180.0, GRIPPER_OPEN_DEG), 1000),     # 8. [J6] Mo kep tha vat
-    ((45.0, 110.0, 125.0, 63.0, 180.0, GRIPPER_OPEN_DEG), 1000),    # 9. [J2] Nhac vai len 110
 )
 
+AUTO_PLACE_STEPS = {
+    "RED": (
+        ((30.0, 110.0, 125.0, 63.0, 180.0, GRIPPER_CLOSE_DEG), 1000),   # 6. [J1] Xoay de sang 30 (RED)
+        ((30.0, 95.0, 125.0, 63.0, 180.0, GRIPPER_CLOSE_DEG), 1000),    # 7. [J2] Ha vai xuong 95 (diem tha)
+        ((30.0, 95.0, 125.0, 70.0, 180.0, GRIPPER_CLOSE_DEG), 1000),    # 8. [J4] Chinh co tay len 70
+        ((30.0, 95.0, 125.0, 70.0, 180.0, GRIPPER_OPEN_DEG), 1000),     # 9. [J6] Mo kep tha vat
+    ),
+    "BLUE": (
+        ((140.0, 110.0, 125.0, 63.0, 180.0, GRIPPER_CLOSE_DEG), 1000),  # 6. [J1] Xoay de sang 140 (BLUE)
+        ((140.0, 95.0, 125.0, 63.0, 180.0, GRIPPER_CLOSE_DEG), 1000),   # 7. [J2] Ha vai xuong 95 (diem tha)
+        ((140.0, 95.0, 125.0, 70.0, 180.0, GRIPPER_CLOSE_DEG), 1000),   # 8. [J4] Chinh co tay len 70
+        ((140.0, 95.0, 125.0, 70.0, 180.0, GRIPPER_OPEN_DEG), 1000),    # 9. [J6] Mo kep tha vat
+    ),
+}
+
+AUTO_PICK_PLACE_STEPS = AUTO_PICK_STEPS + AUTO_PLACE_STEPS["RED"]
+
 # --- Cac che do hoat dong ---
-MODES = ("JOYSTICK", "AUTO", "PC_LINK")
+MODES = ("JOYSTICK", "AUTO", "PC_LINK", "VISION")

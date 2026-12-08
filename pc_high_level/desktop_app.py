@@ -230,7 +230,12 @@ class RobotDesktopApp(RobotCLIApp):
         modebar.pack(fill="x", pady=(8, 10))
         label(modebar, "Chế độ", color=MUTED).pack(side="left", padx=(0, 12))
         self.mode_buttons = {}
-        for mode, title in (("PC_LINK", "Máy tính"), ("JOYSTICK", "Joystick"), ("AUTO", "Tự động")):
+        for mode, title in (
+            ("PC_LINK", "Máy tính"),
+            ("JOYSTICK", "Joystick"),
+            ("AUTO", "Tự động"),
+            ("VISION", "Phân loại"),
+        ):
             control = button(modebar, title, lambda m=mode: self.dispatch(f"mode {m}"))
             control.pack(side="left", padx=(0, 4))
             self.mode_buttons[mode] = control
@@ -274,15 +279,194 @@ class RobotDesktopApp(RobotCLIApp):
         self.camera = None
         self.camera_job = None
         self.camera_stopping = False
+        self.vision_enabled = False
+        self.vision_state = "IDLE"
+        self.vision_candidate = None
+        self.vision_since = 0.0
+        self.vision_active_color = None
+        self.vision_cooldown_until = 0.0
+        self.vision_counts = {"RED": 0, "BLUE": 0}
+        self.vision_confirm_sec = 2.0
+        self.vision_cooldown_sec = 1.5
+        self._last_vision_ui = None
+
         panel = self.theme.card(page)
         panel.pack(fill="both", expand=True, padx=20, pady=12)
         header = tk.Frame(panel, bg=WHITE)
-        header.pack(fill="x", pady=(0, 8))
-        label(header, "Iriun Webcam", 15, bold=True).pack(side="left")
+        header.pack(fill="x", pady=(0, 6))
+        label(header, "Iriun Webcam · Phân loại RED / BLUE", 15, bold=True).pack(side="left")
         self.camera_button = button(header, "Bật camera", self.toggle_camera, "Primary")
         self.camera_button.pack(side="right")
+        self.vision_button = button(header, "Bật tự động phân loại", self.toggle_vision, "Accent")
+        self.vision_button.pack(side="right", padx=(0, 6))
+
+        vision_bar = tk.Frame(panel, bg=WHITE)
+        vision_bar.pack(fill="x", pady=(0, 6))
+        self.vision_status_label = label(vision_bar, "Tự động phân loại: Tắt", 10, MUTED, True)
+        self.vision_status_label.pack(side="left")
+        self.vision_count_label = label(vision_bar, "Đã gắp: Đỏ 0 · Xanh dương 0", 10, MUTED)
+        self.vision_count_label.pack(side="right")
+        self.vision_progress = tk.Canvas(panel, height=6, width=1, bg=LINE, highlightthickness=0)
+        self.vision_progress.pack(fill="x", pady=(0, 8))
+        self.vision_progress_fill = self.vision_progress.create_rectangle(0, 0, 0, 6, fill=TEAL, outline="")
+
         self.camera_preview = ColorRegionPreview(panel)
         self.camera_preview.pack(fill="both", expand=True)
+
+    def toggle_vision(self):
+        if self.vision_enabled:
+            self.vision_enabled = False
+            if self.vision_state != "PICKING":
+                self.vision_state = "IDLE"
+            self.vision_candidate = None
+            self.vision_button.configure(text="Bật tự động phân loại", style="Accent.TButton")
+            self._log("info", "[VISION] Đã tắt tự động phân loại.")
+        else:
+            self.vision_enabled = True
+            self.vision_state = "IDLE"
+            self.vision_candidate = None
+            self.vision_button.configure(text="Tắt tự động phân loại", style="Neutral.TButton")
+            if self.camera is None:
+                self.toggle_camera()
+            if (self.client.is_connected() and self.mode != "VISION"
+                    and not self.homing and not self.auto_running and not self.estop):
+                self.dispatch("mode VISION")
+            self._log("ok", "[VISION] Đã bật tự động phân loại (Đỏ -> J1=30°, Xanh dương -> J1=140°).")
+        self._step_vision()
+
+    def _reset_vision_runtime(self):
+        self.vision_state = "IDLE"
+        self.vision_candidate = None
+        self.vision_active_color = None
+        self.vision_cooldown_until = 0.0
+
+    def _update_vision_ui(self, text, color, ratio=0.0, bar_color=TEAL):
+        counts_text = f"Đã gắp: Đỏ {self.vision_counts['RED']} · Xanh dương {self.vision_counts['BLUE']}"
+        width = max(1, self.vision_progress.winfo_width())
+        fill_w = round(width * max(0.0, min(1.0, ratio)))
+        ui_key = (text, color, counts_text, fill_w, bar_color)
+        if ui_key == self._last_vision_ui:
+            return
+        self._last_vision_ui = ui_key
+        self.vision_status_label.configure(text=text, fg=color)
+        self.vision_count_label.configure(text=counts_text)
+        self.vision_progress.coords(self.vision_progress_fill, 0, 0, fill_w, 6)
+        self.vision_progress.itemconfigure(self.vision_progress_fill, fill=bar_color)
+
+    def _step_vision(self):
+        now = monotonic()
+        color_vn = {"RED": "ĐỎ", "BLUE": "XANH DƯƠNG"}
+        color_hex = {"RED": "#cc4651", "BLUE": "#4479cd"}
+
+        if not self.vision_enabled:
+            if self.vision_state == "PICKING" and not self.auto_running:
+                self._reset_vision_runtime()
+            self._update_vision_ui("Tự động phân loại: Tắt", MUTED, 0.0)
+            return
+
+        if not self.client.is_connected():
+            self._reset_vision_runtime()
+            self._update_vision_ui("Chờ kết nối ESP32 (cổng COM)…", MUTED, 0.0)
+            return
+
+        if self.estop:
+            self._reset_vision_runtime()
+            self._update_vision_ui("Tạm dừng do E-STOP đang bật", RED, 0.0)
+            return
+
+        if self.homing:
+            self._update_vision_ui("Robot đang về Home…", MUTED, 0.0)
+            return
+
+        if self.mode != "VISION":
+            self._reset_vision_runtime()
+            self._update_vision_ui(f"Đang ở chế độ {self.mode} — chuyển sang Phân loại (VISION) để chạy", "#885509", 0.0)
+            return
+
+        if self.camera is None or self.camera_stopping:
+            self._reset_vision_runtime()
+            self._update_vision_ui("Chờ bật camera Iriun…", MUTED, 0.0)
+            return
+
+        if self.vision_state == "PICKING":
+            active = self.vision_active_color or "RED"
+            j1_target = 30 if active == "RED" else 140
+            if not self.auto_running and (now - self.vision_since) > 2.5:
+                self._reset_vision_runtime()
+            else:
+                self._update_vision_ui(
+                    f"Đang gắp màu {color_vn.get(active, active)} (J1={j1_target}°)…",
+                    color_hex.get(active, PRIMARY),
+                    1.0,
+                    color_hex.get(active, PRIMARY),
+                )
+                return
+
+        if self.vision_state == "COOLDOWN":
+            remaining = self.vision_cooldown_until - now
+            if remaining > 0:
+                ratio = 1.0 - (remaining / self.vision_cooldown_sec)
+                self._update_vision_ui(
+                    f"Hoàn tất · Nghỉ {remaining:.1f}s trước vật tiếp theo…",
+                    TEAL,
+                    ratio,
+                    TEAL,
+                )
+                return
+            self.vision_state = "IDLE"
+
+        if self.auto_running:
+            self._update_vision_ui("Tay máy đang bận chạy AUTO…", MUTED, 0.0)
+            return
+
+        detected_color = self.camera_preview.detected_target_color()
+        if not self.object_detected:
+            self.vision_state = "IDLE"
+            self.vision_candidate = None
+            dist_txt = "— cm" if self.distance_cm is None else f"{self.distance_cm:.1f} cm"
+            self._update_vision_ui(f"Đang chờ vật vào vùng 13–18 cm (hiện tại: {dist_txt})", MUTED, 0.0)
+            return
+
+        if detected_color not in ("RED", "BLUE"):
+            self.vision_state = "IDLE"
+            self.vision_candidate = None
+            self._update_vision_ui("Có vật (13–18 cm) · Chưa nhận rõ màu ĐỎ hoặc XANH DƯƠNG", "#885509", 0.0)
+            return
+
+        if self.vision_state != "CONFIRMING" or self.vision_candidate != detected_color:
+            self.vision_state = "CONFIRMING"
+            self.vision_candidate = detected_color
+            self.vision_since = now
+
+        elapsed = now - self.vision_since
+        if elapsed < self.vision_confirm_sec:
+            self._update_vision_ui(
+                f"Phát hiện {color_vn[detected_color]} · Giữ ổn định {elapsed:.1f} / {self.vision_confirm_sec:.1f}s",
+                color_hex[detected_color],
+                elapsed / self.vision_confirm_sec,
+                color_hex[detected_color],
+            )
+            return
+
+        try:
+            self.client.send_command("AUTO", color=detected_color)
+        except OSError as exc:
+            self._log("err", str(exc))
+            self._reset_vision_runtime()
+            return
+
+        self.vision_state = "PICKING"
+        self.vision_active_color = detected_color
+        self.vision_candidate = None
+        self.vision_since = now
+        self._log("ok", f"[VISION] Xác nhận {color_vn[detected_color]} đủ {self.vision_confirm_sec:.0f}s -> gửi lệnh gắp!")
+        j1_target = 30 if detected_color == "RED" else 140
+        self._update_vision_ui(
+            f"Đang gắp màu {color_vn[detected_color]} (J1={j1_target}°)…",
+            color_hex[detected_color],
+            1.0,
+            color_hex[detected_color],
+        )
 
     def toggle_camera(self):
         if self.camera is None:
@@ -559,6 +743,7 @@ class RobotDesktopApp(RobotCLIApp):
         self.estop = self.homing = self.auto_running = self.object_detected = False
         self.awaiting_status = False
         self.distance_cm = None
+        self._reset_vision_runtime()
         self._list_ports()
         self._log("warn", "Đã ngắt kết nối. Đang ở chế độ OFFLINE.")
 
@@ -581,9 +766,21 @@ class RobotDesktopApp(RobotCLIApp):
                         self._log("err", str(exc))
                 elif kind == "STATUS":
                     self.awaiting_status = False
+                elif kind == "AUTO_DONE":
+                    if self.vision_state == "PICKING" or event.get("color") in self.vision_counts:
+                        done_color = event.get("color") or self.vision_active_color
+                        if done_color in self.vision_counts:
+                            self.vision_counts[done_color] += 1
+                        self.vision_state = "COOLDOWN"
+                        self.vision_cooldown_until = monotonic() + self.vision_cooldown_sec
+                        self.vision_active_color = None
+                        self.vision_candidate = None
+                elif kind == "ESTOP":
+                    self._reset_vision_runtime()
                 if self.homing or self.estop or self.auto_running or self.mode != "PC_LINK":
                     self._stop_playback()
             changed = True
+        self._step_vision()
         if changed:
             self.refresh()
         self.poll_job = self.root.after(60, self._poll)

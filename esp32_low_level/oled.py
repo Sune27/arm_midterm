@@ -245,7 +245,7 @@ class DistanceDisplay:
         except OSError:
             pass
 
-    def show_auto(self, step_text, detail_text, progress=0.0, force=False):
+    def show_auto(self, step_text, detail_text, progress=0.0, title="AUTO RUNNING", force=False):
         if self.oled is None:
             return
 
@@ -255,7 +255,7 @@ class DistanceDisplay:
             progress = 1.0
 
         pct = int(round(progress * 100))
-        state = ("AUTO", step_text, detail_text, pct)
+        state = ("AUTO", title, step_text, detail_text, pct)
         if not force and state == self._last_state:
             return
 
@@ -265,7 +265,6 @@ class DistanceDisplay:
         try:
             self.oled.fill(0)
 
-            title = "AUTO RUNNING"
             title_x = max(0, (self.width - len(title) * 8) // 2)
             self.oled.text(title, title_x, 2, 1)
             self.oled.hline(0, 12, self.width, 1)

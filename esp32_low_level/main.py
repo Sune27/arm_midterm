@@ -47,21 +47,36 @@ def _format_auto_detail(current_angles, target_angles):
     )
 
 
-def run_auto_sequence(arm, link, oled, state, btn_mode, btn_home, joy_select, joy_angle):
+def run_auto_sequence(
+    arm,
+    link,
+    oled,
+    state,
+    btn_mode,
+    btn_home,
+    joy_select,
+    joy_angle,
+    steps=None,
+    title="AUTO RUNNING",
+    color=None,
+):
     """Chay kich ban gap-tha, cap nhat tien trinh len OLED cho toi khi ve Home xong."""
+    seq = cfg.AUTO_PICK_PLACE_STEPS if steps is None else steps
     state["detected"] = True
-    link.send_event(
-        "AUTO_START",
-        mode=state["mode"],
-        angles=arm.get_angles(),
-        distance_cm=state.get("distance_cm"),
-        detected=True,
-    )
+    start_payload = {
+        "mode": state["mode"],
+        "angles": arm.get_angles(),
+        "distance_cm": state.get("distance_cm"),
+        "detected": True,
+    }
+    if color is not None:
+        start_payload["color"] = color
+    link.send_event("AUTO_START", **start_payload)
     last_sync_ms = time.ticks_ms()
-    total_steps = len(cfg.AUTO_PICK_PLACE_STEPS)
+    total_steps = len(seq)
     total_units = total_steps + 1  # +1 cho buoc ve Home cuoi
 
-    for step_idx, (angles, dur_ms) in enumerate(cfg.AUTO_PICK_PLACE_STEPS, 1):
+    for step_idx, (angles, dur_ms) in enumerate(seq, 1):
         if arm.is_estopped():
             return
         detail = _format_auto_detail(arm.get_angles(), angles)
@@ -69,6 +84,7 @@ def run_auto_sequence(arm, link, oled, state, btn_mode, btn_home, joy_select, jo
             "STEP {}/{}".format(step_idx, total_steps),
             detail,
             float(step_idx) / float(total_units),
+            title=title,
         )
         arm.move_to(angles, dur_ms)
         while arm.update():
@@ -92,7 +108,7 @@ def run_auto_sequence(arm, link, oled, state, btn_mode, btn_home, joy_select, jo
 
     # Ket thuc buoc tha cuoi -> tu dong ve Home tuan tu (J1 -> J2 -> J6 -> J3 -> J4 -> J5)
     if arm.move_home():
-        oled.show_auto("FINISH", "HOME", 1.0)
+        oled.show_auto("FINISH", "HOME", 1.0, title=title)
         while arm.is_homing():
             if _drain_auto_inputs(arm, link, btn_mode, btn_home, joy_select, joy_angle):
                 return
@@ -104,7 +120,10 @@ def run_auto_sequence(arm, link, oled, state, btn_mode, btn_home, joy_select, jo
             time.sleep_ms(20)
 
     if not arm.is_estopped():
-        link.send_event("AUTO_DONE", mode=state["mode"], angles=arm.get_angles())
+        done_payload = {"mode": state["mode"], "angles": arm.get_angles()}
+        if color is not None:
+            done_payload["color"] = color
+        link.send_event("AUTO_DONE", **done_payload)
 
 
 def handle_pc_command(cmd, arm, link, state):
@@ -128,7 +147,16 @@ def handle_pc_command(cmd, arm, link, state):
         new_mode = cmd.get("value", "")
         if new_mode in cfg.MODES:
             state["mode"] = new_mode
+            if new_mode != "VISION":
+                state["pending_vision_color"] = None
             link.send_event("MODE_CHANGED", mode=new_mode)
+        return
+
+    if action == "AUTO":
+        if state["mode"] == "VISION" and not arm.is_estopped():
+            color = str(cmd.get("color", "")).upper()
+            if color in cfg.AUTO_PLACE_STEPS:
+                state["pending_vision_color"] = color
         return
 
     if action == "HOME":
@@ -208,6 +236,7 @@ def main():
         "last_auto_ms": 0,
         "distance_cm": init_dist,
         "detected": init_detected,
+        "pending_vision_color": None,
     }
     last_sensor_ms = 0
     last_sent_dist = init_dist
@@ -240,7 +269,8 @@ def main():
                 now_ms=now_ms,
             )
         else:
-            oled_title = "AUTO MODE" if state["mode"] == "AUTO" else state["mode"]
+            mode_titles = {"AUTO": "AUTO MODE", "VISION": "VISION MODE"}
+            oled_title = mode_titles.get(state["mode"], state["mode"])
             oled.show_distance(dist_cm, now_ms, detected=detected, title=oled_title)
 
         dist_changed = (dist_cm != last_sent_dist) and (
@@ -273,10 +303,12 @@ def main():
         if cmd:
             handle_pc_command(cmd, arm, link, state)
 
-        # 3. Nut SW1: Doi che do JOYSTICK -> AUTO -> PC_LINK
+        # 3. Nut SW1: Doi che do JOYSTICK -> AUTO -> PC_LINK -> VISION
         if not arm.is_homing() and btn_mode.is_pressed_edge():
             idx = (cfg.MODES.index(state["mode"]) + 1) % len(cfg.MODES)
             state["mode"] = cfg.MODES[idx]
+            if state["mode"] != "VISION":
+                state["pending_vision_color"] = None
             link.send_event("MODE_CHANGED", mode=state["mode"], joint=state["selected_joint"] + 1)
 
         # 4. Nut SW2: Ve Home (khoa moi lenh cho toi khi robot ve Home du)
@@ -313,6 +345,28 @@ def main():
                 if joy_angle.read_edge_direction() != 0 and state["detected"]:
                     run_auto_sequence(arm, link, oled, state, btn_mode, btn_home, joy_select, joy_angle)
                     # Ep cap nhat lai RCWL ngay sau khi gap xong
+                    last_sensor_ms = time.ticks_add(time.ticks_ms(), -500)
+                    last_sent_dist = None
+                    last_sent_detected = None
+
+            elif state["mode"] == "VISION":
+                color = state.get("pending_vision_color")
+                if color in cfg.AUTO_PLACE_STEPS:
+                    state["pending_vision_color"] = None
+                    steps = cfg.AUTO_PICK_STEPS + cfg.AUTO_PLACE_STEPS[color]
+                    run_auto_sequence(
+                        arm,
+                        link,
+                        oled,
+                        state,
+                        btn_mode,
+                        btn_home,
+                        joy_select,
+                        joy_angle,
+                        steps=steps,
+                        title="VISION: " + color,
+                        color=color,
+                    )
                     last_sensor_ms = time.ticks_add(time.ticks_ms(), -500)
                     last_sent_dist = None
                     last_sent_detected = None
