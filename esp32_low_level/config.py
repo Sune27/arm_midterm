@@ -42,7 +42,7 @@ GRIPPER_CLOSE_DEG = 50.0
 BOOT_INIT_STEP_DELAY_MS = 1000  # Gian cach cap xung tung khop luc moi bat nguon (ms)
 
 # Vi tri Home chuan cua he thong (dung khi khoi dong, nut SW2, lenh HOME va sau chu trinh AUTO)
-HOME_ANGLES = (90.0, 125.0, 125.0, 100.0, 180.0, GRIPPER_OPEN_DEG)
+HOME_ANGLES = (100.0, 125.0, 125.0, 85.0, 180.0, GRIPPER_OPEN_DEG)
 
 # --- Cam bien sieu am RCWL-1601 ---
 RCWL_TRIG_PIN = 27
@@ -69,15 +69,15 @@ JOY_STEP_DEG = 1.0
 # Sau buoc cuoi cung, tay may se tu dong ve Home tuan tu (J1 -> J2 -> J6 -> J3 -> J4 -> J5)
 AUTO_STEP_PAUSE_MS = 500
 AUTO_PICK_PLACE_STEPS = (
-    (HOME_ANGLES, 1000),                                           # 1. [HOME] Ve vi tri Home
-    ((90.0, 125.0, 125.0, 74.0, 180.0, GRIPPER_OPEN_DEG), 1000),   # 2. [J4] Ha co tay xuong 74
-    ((90.0, 78.0, 125.0, 74.0, 180.0, GRIPPER_OPEN_DEG), 1000),    # 3. [J2] Ha vai xuong 78
-    ((90.0, 78.0, 125.0, 74.0, 180.0, GRIPPER_CLOSE_DEG), 1000),   # 4. [J6] Dong kep gap vat
-    ((90.0, 110.0, 125.0, 74.0, 180.0, GRIPPER_CLOSE_DEG), 1000),  # 5. [J2] Nhac vai len 110
-    ((25.0, 110.0, 125.0, 74.0, 180.0, GRIPPER_CLOSE_DEG), 1000),  # 6. [J1] Xoay de sang 25
-    ((25.0, 78.0, 125.0, 74.0, 180.0, GRIPPER_CLOSE_DEG), 1000),   # 7. [J2] Ha vai xuong 78 (diem tha)
-    ((25.0, 78.0, 125.0, 74.0, 180.0, GRIPPER_OPEN_DEG), 1000),    # 8. [J6] Mo kep tha vat
-    ((25.0, 110.0, 125.0, 74.0, 180.0, GRIPPER_OPEN_DEG), 1000),   # 9. [J2] Nhac vai len 110
+    (HOME_ANGLES, 1000),                                            # 1. [HOME] Ve vi tri Home
+    ((100.0, 125.0, 125.0, 63.0, 180.0, GRIPPER_OPEN_DEG), 1000),   # 2. [J4] Ha co tay xuong 63
+    ((100.0, 75.0, 125.0, 63.0, 180.0, GRIPPER_OPEN_DEG), 1000),    # 3. [J2] Ha vai xuong 75
+    ((100.0, 75.0, 125.0, 63.0, 180.0, GRIPPER_CLOSE_DEG), 1000),   # 4. [J6] Dong kep gap vat
+    ((100.0, 110.0, 125.0, 63.0, 180.0, GRIPPER_CLOSE_DEG), 1000),  # 5. [J2] Nhac vai len 110
+    ((45.0, 110.0, 125.0, 63.0, 180.0, GRIPPER_CLOSE_DEG), 1000),   # 6. [J1] Xoay de sang 45
+    ((45.0, 75.0, 125.0, 63.0, 180.0, GRIPPER_CLOSE_DEG), 1000),    # 7. [J2] Ha vai xuong 75 (diem tha)
+    ((45.0, 75.0, 125.0, 63.0, 180.0, GRIPPER_OPEN_DEG), 1000),     # 8. [J6] Mo kep tha vat
+    ((45.0, 110.0, 125.0, 63.0, 180.0, GRIPPER_OPEN_DEG), 1000),    # 9. [J2] Nhac vai len 110
 )
 
 # --- Cac che do hoat dong ---
