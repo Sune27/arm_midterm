@@ -127,6 +127,16 @@ python pc_high_level\main.py
 python pc_high_level\main.py --port COM5
 ```
 
+### Mở giao diện app trên Windows
+
+Nhấp đúp biểu tượng **Robot 6-DOF Control** (`.lnk`) trong thư mục dự án để mở app Windows. App khởi động ở chế độ **OFFLINE**. Chọn cổng COM trong danh sách rồi bấm **Kết nối** để làm việc với ESP32. Ở chế độ **Máy tính**, bấm hoặc kéo thanh góc của J1–J5 rồi thả chuột để gửi lệnh. Các nút **− / +** chỉnh từng độ. J6 có hai nút **Mở kẹp** và **Đóng kẹp**.
+
+Trong mục **Kịch bản**, chọn một kịch bản có sẵn hoặc bấm **+ Tạo mới**. Bấm **Lưu bước** để ghi tư thế hiện tại và **Chạy kịch bản** để phát lại. App dùng chung dữ liệu Teach/Playback với CLI. Trên máy khác, có thể khởi chạy từ thư mục dự án bằng `python pc_high_level/desktop_app.py`.
+
+Trong tab **Camera & phân loại**, mở Iriun Webcam trên điện thoại và kết nối điện thoại với cùng mạng Wi-Fi như PC. Bấm **Bật camera** để app mở Iriun trên Windows qua shortcut của Iriun và hiển thị hình từ thiết bị **Iriun Webcam**. Nếu đã di chuyển shortcut, mở Iriun trên PC trước khi bấm nút. **Tắt camera** dừng luồng hình của app. Camera dùng được khi robot đang **OFFLINE**.
+
+Khung chữ nhật trên ảnh là vùng đo màu. Kéo bên ngoài khung trên ảnh để vẽ vùng mới, kéo bên trong để di chuyển, hoặc kéo góc/cạnh để chỉnh kích thước. App đếm điểm ảnh theo nhóm màu HSV trong vùng đã chọn trên ảnh nguồn. Bảng tỷ lệ hiển thị các nhóm có phần trăm sau làm tròn lớn hơn 0, theo thứ tự giảm dần, với tổng 100%. Ánh sáng và cân bằng trắng của điện thoại có thể ảnh hưởng đến tên màu.
+
 ### Các lệnh nhanh trong CLI
 * `move <1..5> <góc>` — Quay khớp `J1..J5` tới góc chỉ định (ví dụ: `move 1 120`, `move 4 74`)
 * `open` / `close` — Mở (`20°`) hoặc đóng (`50°`) kẹp `J6`

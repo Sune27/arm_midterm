@@ -123,6 +123,8 @@ class RobotCLIApp:
             self.object_detected = bool(data["detected"])
         if "homing" in data:
             self.homing = bool(data["homing"])
+        if "estop" in data:
+            self.estop = bool(data["estop"])
 
         if ev in ("SENSOR", "ANGLES_UPDATED"):
             self._dirty = True
@@ -408,7 +410,11 @@ class RobotCLIApp:
             self.client.send_command("MOVE", angles=self.angles, duration_ms=duration_ms)
         self._log("ok", f"[OK] J{joint_num} -> {self.angles[idx]} deg")
 
-    def handle_input(self, raw):
+    def play_sequence(self, name):
+        ok = self.seq_mgr.run_sequence(name, self.client, stop_flag=lambda: self.estop)
+        self._log("ok" if ok else "warn", f"[{'OK' if ok else '!'}] Ket thuc kich ban '{name}'.")
+
+    def handle_input(self, raw, prompt=input):
         """Xu ly ca lua chon menu so lan cu phap lenh nhanh."""
         cmd = raw.strip()
         if not cmd:
@@ -432,12 +438,12 @@ class RobotCLIApp:
             if not self._require_pc_link():
                 return True
             try:
-                j = int(input("  Chon khop (1..6): ").strip())
+                j = int(prompt("  Chon khop (1..6): ").strip())
                 if j == NUM_JOINTS:
-                    state = input("  Nhap trang thai J6 (open / close): ").strip()
+                    state = prompt("  Nhap trang thai J6 (open / close): ").strip()
                     self.set_gripper(state)
                 else:
-                    ang = float(input("  Nhap goc (deg): ").strip())
+                    ang = float(prompt("  Nhap goc (deg): ").strip())
                     self.move_joint(j, ang)
             except ValueError:
                 self._log("err", "[!] Gia tri nhap khong hop le.")
@@ -451,7 +457,7 @@ class RobotCLIApp:
                 self.angles = list(HOME_ANGLES)
                 self._log("ok", "[OFFLINE] Da dua tay may ve Home.")
         elif head == "3":
-            m = input("  Nhap Mode (JOYSTICK / AUTO / PC_LINK): ").strip().upper()
+            m = prompt("  Nhap Mode (JOYSTICK / AUTO / PC_LINK): ").strip().upper()
             if m in ("JOYSTICK", "AUTO", "PC_LINK"):
                 self.mode = m
                 self.client.send_command("MODE", value=m)
@@ -467,18 +473,16 @@ class RobotCLIApp:
         elif head == "5":
             if not self._require_pc_link():
                 return True
-            name = input("  Ten kich ban (Enter = custom): ").strip() or "custom"
-            note = input("  Mo ta buoc: ").strip() or "Buoc CLI"
+            name = prompt("  Ten kich ban (Enter = custom): ").strip() or "custom"
+            note = prompt("  Mo ta buoc: ").strip() or "Buoc CLI"
             self.seq_mgr.add_step(name, self.angles, 700, note)
             self._log("ok", f"[OK] Da luu vao '{name}'.")
         elif head == "6":
             if not self._require_pc_link():
                 return True
             names = self.seq_mgr.list_names()
-            print(f"  Cac kich ban hien co: {names}")
-            name = input("  Nhap ten kich ban muon chay (Enter = pick_and_place): ").strip() or "pick_and_place"
-            ok = self.seq_mgr.run_sequence(name, self.client, stop_flag=lambda: self.estop)
-            self._log("ok" if ok else "warn", f"[{'OK' if ok else '!'}] Ket thuc kich ban '{name}'.")
+            name = prompt(f"  Cac kich ban hien co: {', '.join(names)}\n  Nhap ten kich ban muon chay (Enter = pick_and_place): ").strip() or "pick_and_place"
+            self.play_sequence(name)
         elif head == "7":
             if self.estop:
                 self.estop = False
@@ -511,8 +515,7 @@ class RobotCLIApp:
             if not self._require_pc_link():
                 return True
             seq = parts[1] if len(parts) >= 2 else "pick_and_place"
-            ok = self.seq_mgr.run_sequence(seq, self.client, stop_flag=lambda: self.estop)
-            self._log("ok" if ok else "warn", f"[{'OK' if ok else '!'}] Ket thuc kich ban '{seq}'.")
+            self.play_sequence(seq)
         elif head == "estop":
             self.estop = True
             self.client.send_command("ESTOP")

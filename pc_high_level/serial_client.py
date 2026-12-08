@@ -77,5 +77,12 @@ class SerialClient:
                         self.on_event(data)
                 elif self.on_event and any(k in text for k in ("Traceback", "Error", "Exception")):
                     self.on_event({"event": "RAW_ERROR", "text": text})
+            except (serial.SerialException, OSError) as exc:
+                if self._running:
+                    self._running = False
+                    self._serial.close()
+                    if self.on_event:
+                        self.on_event({"event": "DISCONNECTED", "message": str(exc)})
+                return
             except Exception:
                 time.sleep(0.05)
